@@ -30,6 +30,8 @@ jobs:
         with:
           context: .
           push: true
+          build-args: |
+            APP_VERSION=${{ github.sha }}
           tags: |
             ghcr.io/${{ steps.image.outputs.name }}:latest
             ghcr.io/${{ steps.image.outputs.name }}:${{ github.sha }}
@@ -45,9 +47,11 @@ jobs:
         env:
           DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
           DEPLOY_WEBHOOK_TOKEN: ${{ secrets.DEPLOY_WEBHOOK_TOKEN }}
+          STAGING_URL: ${{ vars.STAGING_URL }}
         run: |
           test -n "$DEPLOY_WEBHOOK_URL" || { echo 'Set DEPLOY_WEBHOOK_URL'; exit 1; }
           test -n "$DEPLOY_WEBHOOK_TOKEN" || { echo 'Set DEPLOY_WEBHOOK_TOKEN'; exit 1; }
+          test -n "$STAGING_URL" || { echo 'Set STAGING_URL'; exit 1; }
       - name: Trigger staging deployment
         env:
           DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
@@ -59,3 +63,16 @@ jobs:
             -H "Authorization: Bearer $DEPLOY_WEBHOOK_TOKEN" \
             -H 'Content-Type: application/json' \
             --data "$payload" "$DEPLOY_WEBHOOK_URL"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Wait for staging readiness
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+          EXPECTED_VERSION: ${{ github.sha }}
+        run: node tests/wait-for-health.js
+      - name: Post-deploy API smoke test
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+          EXPECTED_VERSION: ${{ github.sha }}
+        run: node tests/nightly-api.js

@@ -75,9 +75,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build --tag shopping-cart:ci .
 
+  container-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run test:container
+
   test-and-scan:
     if: always()
-    needs: [unit, integration, dependency-audit, trivy-scan, image-build]
+    needs: [unit, integration, dependency-audit, trivy-scan, image-build, container-runtime]
     runs-on: ubuntu-latest
     env:
       UNIT_RESULT: ${{ needs.unit.result }}
@@ -85,9 +94,10 @@ jobs:
       AUDIT_RESULT: ${{ needs.dependency-audit.result }}
       TRIVY_RESULT: ${{ needs.trivy-scan.result }}
       IMAGE_RESULT: ${{ needs.image-build.result }}
+      RUNTIME_RESULT: ${{ needs.container-runtime.result }}
     steps:
       - name: Require every check to pass
         run: |
-          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$AUDIT_RESULT" "$TRIVY_RESULT" "$IMAGE_RESULT"; do
+          for result in "$UNIT_RESULT" "$INTEGRATION_RESULT" "$AUDIT_RESULT" "$TRIVY_RESULT" "$IMAGE_RESULT" "$RUNTIME_RESULT"; do
             test "$result" = success || exit 1
           done

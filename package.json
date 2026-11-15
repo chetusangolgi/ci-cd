@@ -6,8 +6,9 @@
     "start": "node src/server.js",
     "test": "jest --runInBand",
     "test:unit": "jest --runInBand tests/cart.test.js",
-    "test:integration": "jest --runInBand tests/api.test.js",
-    "test:smoke": "node tests/nightly-api.js"
+    "test:integration": "jest --runInBand tests/api.test.js tests/api-behavior.test.js",
+    "test:smoke": "node tests/nightly-api.js",
+    "test:container": "node tests/container-runtime.js"
   },
   "engines": {
     "node": ">=22"

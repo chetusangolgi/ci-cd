@@ -1,10 +1,24 @@
 const express = require('express');
+const { MongoError } = require('mongodb');
 const { calculateTotals } = require('./cart');
 
 function createApp(database) {
   const app = express();
   const carts = database.collection('carts');
   app.use(express.json());
+
+  app.get('/version', (req, res) => {
+    res.json({ version: process.env.APP_VERSION || 'dev' });
+  });
+
+  app.get('/health', async (req, res) => {
+    try {
+      await database.command({ ping: 1 });
+      res.json({ status: 'ok' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
 
   app.use((req, res, next) => {
     const cartId = req.get('X-Cart-Id') || 'demo';
@@ -45,6 +59,16 @@ function createApp(database) {
     );
     if (!cart) return res.status(400).json({ error: 'Cart is empty' });
     res.json({ cartId: req.cartId, items: cart.items, ...calculateTotals(cart.items) });
+  });
+
+  app.use((error, req, res, next) => {
+    if (error instanceof MongoError) {
+      return res.status(503).json({ error: 'Database unavailable' });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: 'Invalid request' });
+    }
+    res.status(500).json({ error: 'Internal server error' });
   });
 
   return app;

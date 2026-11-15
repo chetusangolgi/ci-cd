@@ -13,6 +13,12 @@ async function call(path, options = {}) {
 }
 
 async function main() {
+  const health = await call('/health');
+  assert.equal(health.status, 'ok');
+  if (process.env.EXPECTED_VERSION) {
+    const version = await call('/version');
+    assert.equal(version.version, process.env.EXPECTED_VERSION);
+  }
   const added = await call('/cart/add', {
     method: 'POST', body: JSON.stringify({ name: 'Nightly item', priceCents: 1000, quantity: 2 })
   });
